@@ -145,6 +145,9 @@ export function num<const O extends NumOptions = {}>(
 ): Validator<Output<number, O>> {
   const opts = checkOptions("num", options, ["min", "max", "integer"]);
   const { min, max, integer = false } = opts as NumOptions;
+  if (typeof integer !== "boolean") {
+    throw new TypeError(`envshape: num() option "integer" must be a boolean, but got ${describe(integer)}.`);
+  }
   for (const [name, value] of [["min", min], ["max", max]] as const) {
     if (value !== undefined && !Number.isFinite(value)) {
       throw new TypeError(`envshape: num() option "${name}" must be a finite number, but got ${describe(value)}.`);
@@ -190,10 +193,13 @@ export function url<const O extends UrlOptions = {}>(
 ): Validator<Output<string, O>> {
   const opts = checkOptions("url", options, ["protocols"]);
   const raw = (opts as UrlOptions).protocols;
-  if (raw !== undefined && (!Array.isArray(raw) || raw.length === 0 || !raw.every((p) => typeof p === "string" && p))) {
+  if (
+    raw !== undefined &&
+    (!Array.isArray(raw) || raw.length === 0 || !raw.every((p) => typeof p === "string" && p.trim().replace(/:$/, "") !== ""))
+  ) {
     throw new TypeError('envshape: url() option "protocols" must be a non-empty list of strings, e.g. ["https"].');
   }
-  const protocols = raw?.map((p) => p.toLowerCase().replace(/:$/, ""));
+  const protocols = raw?.map((p) => p.trim().toLowerCase().replace(/:$/, ""));
   const expected = protocols ? `a ${protocols.join(" or ")} URL` : "a valid URL (e.g. https://example.com)";
   return make("url", expected, opts, ["protocols"], (value) => {
     const text = value.trim();
@@ -307,7 +313,7 @@ export function parseEnv<const S extends Schema>(schema: S, options: ParseOption
   const issues: EnvIssue[] = [];
   for (const [key, validator] of Object.entries(schema)) {
     const opts = validator.options ?? {};
-    const raw = source[key];
+    const raw = Object.hasOwn(source, key) ? source[key] : undefined;
     if (raw === undefined || raw.trim() === "") {
       if (opts.default !== undefined) result[key] = opts.default;
       else if (opts.optional) result[key] = undefined;
@@ -368,6 +374,11 @@ function checkOptions(fn: string, options: object | undefined, extraKeys: readon
     }
   }
   const opts = options as BaseOptions<unknown>;
+  for (const key of ["optional", "secret"] as const) {
+    if (opts[key] !== undefined && typeof opts[key] !== "boolean") {
+      throw new TypeError(`envshape: ${fn}() option "${key}" must be a boolean, but got ${describe(opts[key])}.`);
+    }
+  }
   for (const key of ["desc", "example"] as const) {
     if (opts[key] !== undefined && typeof opts[key] !== "string") {
       throw new TypeError(`envshape: ${fn}() option "${key}" must be a string, but got ${describe(opts[key])}.`);
@@ -414,7 +425,7 @@ function formatIssues(issues: readonly EnvIssue[]): string {
 }
 
 function maskCredentials(value: string): string {
-  return value.replace(/(\/\/)[^/@\s]+@/g, "$1***@");
+  return value.replace(/(\/\/)[^/?#\s]+@/g, "$1***@");
 }
 
 function shorten(value: string): string {

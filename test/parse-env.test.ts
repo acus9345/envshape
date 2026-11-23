@@ -73,6 +73,12 @@ describe("parseEnv basics", () => {
   it("accepts an empty schema", () => {
     assert.deepEqual(parseEnv({}, { env: {} }), {});
   });
+
+  it("ignores inherited prototype properties on env source", () => {
+    const error = errorOf(() => parseEnv({ toString: str() }, { env: {} }));
+    assert.equal(error.issues[0]!.problem, "missing");
+    assert.equal(parseEnv({ toString: str({ default: "ok" }) }, { env: {} }).toString, "ok");
+  });
 });
 
 describe("defaults and optional", () => {
@@ -241,6 +247,15 @@ describe("error messages", () => {
     const error = errorOf(() => parseEnv({ DATABASE_URL: port() }, { env: { DATABASE_URL: "postgres://user:pw123@db/app" } }));
     assert.doesNotMatch(error.message, /pw123/);
     assert.match(error.message, /postgres:\/\/\*\*\*@db\/app/);
+
+    const withAt = errorOf(() => parseEnv({ DATABASE_URL: port() }, { env: { DATABASE_URL: "postgres://user:p@ssword@db/app" } }));
+    assert.doesNotMatch(withAt.message, /ssword/);
+    assert.match(withAt.message, /postgres:\/\/\*\*\*@db\/app/);
+
+    const queryAt = errorOf(() =>
+      parseEnv({ CALLBACK_URL: port() }, { env: { CALLBACK_URL: "https://example.com?email=a@b.com" } }),
+    );
+    assert.match(queryAt.message, /https:\/\/example\.com\?email=a@b\.com/);
   });
 
   it("truncates very long values", () => {
@@ -281,8 +296,13 @@ describe("schema mistakes", () => {
     assert.throws(() => num({ min: Number.NaN }), { message: /"min" must be a finite number/ });
     assert.throws(() => str("x" as never), { message: /options must be an object/ });
     assert.throws(() => str({ desc: 5 } as never), { message: /"desc" must be a string/ });
+    assert.throws(() => str({ optional: "false" as never }), { message: /"optional" must be a boolean/ });
+    assert.throws(() => str({ secret: "false" as never }), { message: /"secret" must be a boolean/ });
+    assert.throws(() => num({ integer: "false" as never }), { message: /"integer" must be a boolean/ });
     assert.throws(() => oneOf([] as never), { message: /oneOf\(\) needs a non-empty list of strings/ });
     assert.throws(() => url({ protocols: [] }), { message: /"protocols" must be a non-empty list/ });
+    assert.throws(() => url({ protocols: [":"] }), { message: /"protocols" must be a non-empty list/ });
+    assert.throws(() => url({ protocols: ["  "] }), { message: /"protocols" must be a non-empty list/ });
     assert.throws(() => list({ separator: "" }), { message: /"separator" must be a non-empty string/ });
   });
 });

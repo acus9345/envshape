@@ -90,6 +90,11 @@ describe("cli", () => {
     ["extra argument", ["check", "a.json", "b.json"], /unexpected argument "b.json"/],
     ["unknown flag", ["check", "a.json", "--nope"], /Unknown option '--nope'/],
     ["missing schema file", ["check", "does-not-exist.json"], /can't find schema file "does-not-exist.json"/],
+    [
+      "missing env file",
+      ["check", file("for-missing-env.json", '{"A":"str"}'), "--env-file", "does-not-exist.env"],
+      /can't find env file "does-not-exist.env"/,
+    ],
   ];
   for (const [name, args, pattern] of usageErrors) {
     it(`usage error: ${name}`, () => {
@@ -109,6 +114,7 @@ describe("cli", () => {
     ["oneOf without choices", '{"A":"oneOf"}', /"A" is a oneOf, so it needs "choices"/],
     ["choices on non-oneOf", '{"A":{"type":"str","choices":["x"]}}', /only oneOf uses them/],
     ["unknown option", '{"A":{"type":"num","mni":1}}', /"A": unknown option "mni" in num\(\)/],
+    ["non-boolean optional", '{"A":{"type":"str","optional":"false"}}', /"A": str\(\) option "optional" must be a boolean/],
     ["prototype key as type", '{"A":"toString"}', /unknown type "toString"/],
   ];
   for (const [name, content, pattern] of schemaErrors) {
