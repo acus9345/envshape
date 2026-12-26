@@ -83,6 +83,20 @@ describe("cli", () => {
     assert.match(failing.stderr, /B must be a number, but got "two"/);
   });
 
+  it("--env-file keeps ignoring the case of real variable names on Windows", { skip: process.platform !== "win32" }, () => {
+    const schema = file("case.json", '{"API_URL":"str","B":"num"}');
+    const envFile = file(".env.case", "B=1\n");
+    const r = cli(["check", schema, "--env-file", envFile], { Api_Url: "x" });
+    assert.equal(r.stderr, "");
+    assert.equal(r.status, 0);
+  });
+
+  it("reads a schema file with a byte-order mark", () => {
+    const r = cli(["check", file("bom.json", '\uFEFF{"A":"str"}')], { A: "x" });
+    assert.equal(r.stderr, "");
+    assert.equal(r.status, 0);
+  });
+
   const usageErrors: [string, string[], RegExp][] = [
     ["unknown command", ["lint"], /unknown command "lint"/],
     ["schema as command", ["env.json"], /Did you mean "envshape check env.json"\?/],

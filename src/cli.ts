@@ -92,7 +92,7 @@ function run(argv: readonly string[]): number {
 
   let data: unknown;
   try {
-    data = JSON.parse(readText(file, "schema file"));
+    data = JSON.parse(readText(file, "schema file").replace(/^\uFEFF/, ""));
   } catch (error) {
     if (error instanceof SyntaxError) throw new UsageError(`${file} is not valid JSON: ${error.message}`);
     throw error;
@@ -102,7 +102,9 @@ function run(argv: readonly string[]): number {
   let env: Record<string, string | undefined> = process.env;
   const envFile = values["env-file"];
   if (envFile !== undefined) {
-    env = { ...(parseDotenv(readText(envFile, "env file")) as Record<string, string>), ...process.env };
+    const fromFile = parseDotenv(readText(envFile, "env file")) as Record<string, string>;
+    // Looked up one by one: names in process.env ignore case on Windows (Path, PATH), those in a copy don't.
+    env = Object.fromEntries(Object.keys(schema).map((key) => [key, process.env[key] ?? fromFile[key]]));
   }
 
   parseEnv(schema, { env });

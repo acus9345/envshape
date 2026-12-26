@@ -414,7 +414,8 @@ function formatIssues(issues: readonly EnvIssue[]): string {
 }
 
 function maskCredentials(value: string): string {
-  return value.replace(/(\/\/)[^/@\s]+@/g, "$1***@");
+  // A password may hold "/" or "@" that should have been encoded, so "user:..." is hidden up to the last "@".
+  return value.replace(/(\/\/)(?:[^\s/@:]*:\S*|[^/@\s]+)@/g, "$1***@");
 }
 
 function shorten(value: string): string {

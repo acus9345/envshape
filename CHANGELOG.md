@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. This project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Error messages hide the whole password of a URL that has an unencoded `/`, `@` or `#` in it. Part or all of it was printed, and `/` is a common reason for such a URL to be invalid.
+- `envshape check --env-file` finds real environment variables whatever their case on Windows, such as `Path` for `PATH`, as it already did without `--env-file`.
+- The CLI reads schema files saved with a byte-order mark.
+
 ## [0.1.0] - 2026-10-16
 
 ### Added

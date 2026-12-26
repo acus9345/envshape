@@ -237,6 +237,16 @@ describe("error messages", () => {
     assert.match(error.message, /but got "qwerty"/);
   });
 
+  it("masks the whole password when it holds characters that should have been encoded", () => {
+    for (const DATABASE of ["postgres://user:pa/ssw0rd@host/db", "postgres://user:p@ssw0rd@host/db", "postgres://user:pa#ssw0rd@host"]) {
+      const error = errorOf(() => parseEnv({ DATABASE: url({ protocols: ["mysql"] }) }, { env: { DATABASE } }));
+      assert.doesNotMatch(error.message, /ssw0rd|user/);
+      assert.match(error.message, /postgres:\/\/\*\*\*@host/);
+    }
+    const plain = errorOf(() => parseEnv({ LINK: url({ protocols: ["ftp"] }) }, { env: { LINK: "https://example.com/@user" } }));
+    assert.match(plain.message, /got "https:\/\/example\.com\/@user"/);
+  });
+
   it("masks credentials inside URLs", () => {
     const error = errorOf(() => parseEnv({ DATABASE_URL: port() }, { env: { DATABASE_URL: "postgres://user:pw123@db/app" } }));
     assert.doesNotMatch(error.message, /pw123/);
